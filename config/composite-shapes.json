@@ -1,0 +1,353 @@
+{
+  "$schema": "composite-shapes.schema.json",
+  "version": "1.0.0",
+  "description": "Enumerated valid composite intent shapes for ASO training data generation. Each shape is a multi-step action plan identified by a single label.",
+
+  "shapes": {
+    "single_tool": {
+      "description": "Single tool intents — one tool, one action",
+      "labels": [
+        "fetch_emails",
+        "send_email",
+        "fetch_calendar_events",
+        "create_calendar_event",
+        "update_calendar_event",
+        "fetch_entity",
+        "create_entity",
+        "update_entity",
+        "fetch_outlook_entity",
+        "create_outlook_entity",
+        "update_outlook_entity",
+        "fetch_outlook_event_body",
+        "fetch_notion_page",
+        "create_notion_page",
+        "update_notion_page",
+        "create_note",
+        "search_notes",
+        "send_slack_message",
+        "fetch_slack_messages",
+        "fetch_teams_entity",
+        "send_teams_message",
+        "generate_file",
+        "save_file",
+        "read_file",
+        "highlight",
+        "pin",
+        "remind",
+        "browse_url",
+        "search_web"
+      ]
+    },
+
+    "two_tool_composites": {
+      "description": "Two-tool composites — fetch/read → action/desktop, or action → attention",
+      "labels": [
+        {
+          "label": "fetch_entity__send_email",
+          "steps": ["fetch_entity", "send_email"],
+          "types": ["cache", "action"],
+          "frequency": "high",
+          "example": "pull the Q3 leads and email them to Sarah"
+        },
+        {
+          "label": "fetch_entity__generate_file",
+          "steps": ["fetch_entity", "generate_file"],
+          "types": ["cache", "desktop"],
+          "frequency": "high",
+          "example": "make a spreadsheet of open opportunities"
+        },
+        {
+          "label": "fetch_entity__send_slack_message",
+          "steps": ["fetch_entity", "send_slack_message"],
+          "types": ["cache", "action"],
+          "frequency": "high",
+          "example": "pull the pipeline numbers and post in #sales"
+        },
+        {
+          "label": "fetch_entity__send_teams_message",
+          "steps": ["fetch_entity", "send_teams_message"],
+          "types": ["cache", "action"],
+          "frequency": "medium",
+          "example": "get the deal summary and share in the Teams channel"
+        },
+        {
+          "label": "fetch_entity__highlight",
+          "steps": ["fetch_entity", "highlight"],
+          "types": ["cache", "attention"],
+          "frequency": "medium",
+          "example": "flag all deals closing this month"
+        },
+        {
+          "label": "fetch_entity__create_note",
+          "steps": ["fetch_entity", "create_note"],
+          "types": ["cache", "action"],
+          "frequency": "medium",
+          "example": "pull the account details and save a note about it"
+        },
+        {
+          "label": "fetch_emails__create_entity",
+          "steps": ["fetch_emails", "create_entity"],
+          "types": ["cache", "action"],
+          "frequency": "high",
+          "example": "log the email from Acme as a new lead in Salesforce"
+        },
+        {
+          "label": "fetch_emails__create_note",
+          "steps": ["fetch_emails", "create_note"],
+          "types": ["cache", "action"],
+          "frequency": "medium",
+          "example": "save the key points from John's email as a note"
+        },
+        {
+          "label": "fetch_emails__send_slack_message",
+          "steps": ["fetch_emails", "send_slack_message"],
+          "types": ["cache", "action"],
+          "frequency": "medium",
+          "example": "forward the update email summary to #general on Slack"
+        },
+        {
+          "label": "fetch_emails__highlight",
+          "steps": ["fetch_emails", "highlight"],
+          "types": ["cache", "attention"],
+          "frequency": "low",
+          "example": "flag the email from the VP"
+        },
+        {
+          "label": "fetch_calendar_events__send_email",
+          "steps": ["fetch_calendar_events", "send_email"],
+          "types": ["cache", "action"],
+          "frequency": "high",
+          "example": "send my schedule for tomorrow to the team"
+        },
+        {
+          "label": "fetch_calendar_events__send_slack_message",
+          "steps": ["fetch_calendar_events", "send_slack_message"],
+          "types": ["cache", "action"],
+          "frequency": "medium",
+          "example": "post today's meetings in the standup channel"
+        },
+        {
+          "label": "fetch_calendar_events__generate_file",
+          "steps": ["fetch_calendar_events", "generate_file"],
+          "types": ["cache", "desktop"],
+          "frequency": "low",
+          "example": "export this week's meetings to a spreadsheet"
+        },
+        {
+          "label": "fetch_notion_page__send_email",
+          "steps": ["fetch_notion_page", "send_email"],
+          "types": ["cache", "action"],
+          "frequency": "medium",
+          "example": "email the project notes to the team"
+        },
+        {
+          "label": "fetch_notion_page__send_slack_message",
+          "steps": ["fetch_notion_page", "send_slack_message"],
+          "types": ["cache", "action"],
+          "frequency": "medium",
+          "example": "post the meeting notes summary in #eng"
+        },
+        {
+          "label": "fetch_slack_messages__create_entity",
+          "steps": ["fetch_slack_messages", "create_entity"],
+          "types": ["cache", "action"],
+          "frequency": "low",
+          "example": "turn that Slack thread about Acme into a Salesforce lead"
+        },
+        {
+          "label": "fetch_slack_messages__create_note",
+          "steps": ["fetch_slack_messages", "create_note"],
+          "types": ["cache", "action"],
+          "frequency": "medium",
+          "example": "save what John said in #eng as a note"
+        },
+        {
+          "label": "read_file__create_entity",
+          "steps": ["read_file", "create_entity"],
+          "types": ["desktop", "action"],
+          "frequency": "high",
+          "example": "import the leads from this CSV into Salesforce"
+        },
+        {
+          "label": "read_file__send_email",
+          "steps": ["read_file", "send_email"],
+          "types": ["desktop", "action"],
+          "frequency": "medium",
+          "example": "grab the summary from that PDF and email it to Sarah"
+        },
+        {
+          "label": "read_file__send_slack_message",
+          "steps": ["read_file", "send_slack_message"],
+          "types": ["desktop", "action"],
+          "frequency": "low",
+          "example": "share the key numbers from the Excel in #finance"
+        },
+        {
+          "label": "search_web__create_note",
+          "steps": ["search_web", "create_note"],
+          "types": ["internal", "action"],
+          "frequency": "medium",
+          "example": "look up Meridian's latest filing and save a summary"
+        },
+        {
+          "label": "search_web__send_email",
+          "steps": ["search_web", "send_email"],
+          "types": ["internal", "action"],
+          "frequency": "low",
+          "example": "research the competitor and email findings to the team"
+        },
+        {
+          "label": "fetch_outlook_entity__create_entity",
+          "steps": ["fetch_outlook_entity", "create_entity"],
+          "types": ["cache", "action"],
+          "frequency": "medium",
+          "example": "log that Outlook email as a new contact in Salesforce"
+        },
+        {
+          "label": "fetch_outlook_entity__send_slack_message",
+          "steps": ["fetch_outlook_entity", "send_slack_message"],
+          "types": ["cache", "action"],
+          "frequency": "low",
+          "example": "share the Outlook update in #general"
+        },
+        {
+          "label": "fetch_teams_entity__create_note",
+          "steps": ["fetch_teams_entity", "create_note"],
+          "types": ["cache", "action"],
+          "frequency": "medium",
+          "example": "save what was discussed in the Teams channel as a note"
+        },
+        {
+          "label": "generate_file__save_file",
+          "steps": ["generate_file", "save_file"],
+          "types": ["desktop", "desktop"],
+          "frequency": "medium",
+          "example": "create a report and save it to SharePoint"
+        },
+        {
+          "label": "generate_file__send_email",
+          "steps": ["generate_file", "send_email"],
+          "types": ["desktop", "action"],
+          "frequency": "high",
+          "example": "make a PDF summary and email it to the team"
+        },
+        {
+          "label": "fetch_entity__remind",
+          "steps": ["fetch_entity", "remind"],
+          "types": ["cache", "attention"],
+          "frequency": "medium",
+          "example": "check on that deal and remind me to follow up tomorrow"
+        },
+        {
+          "label": "fetch_entity__pin",
+          "steps": ["fetch_entity", "pin"],
+          "types": ["cache", "attention"],
+          "frequency": "low",
+          "example": "pin the Acme account for quick access"
+        },
+        {
+          "label": "fetch_emails__remind",
+          "steps": ["fetch_emails", "remind"],
+          "types": ["cache", "attention"],
+          "frequency": "medium",
+          "example": "remind me to reply to John's email in 2 hours"
+        }
+      ]
+    },
+
+    "three_tool_composites": {
+      "description": "Three-tool composites — fetch → transform → deliver",
+      "labels": [
+        {
+          "label": "fetch_entity__generate_file__send_email",
+          "steps": ["fetch_entity", "generate_file", "send_email"],
+          "types": ["cache", "desktop", "action"],
+          "frequency": "high",
+          "example": "pull pipeline deals, make a deck, and email it to the IC"
+        },
+        {
+          "label": "fetch_entity__generate_file__save_file",
+          "steps": ["fetch_entity", "generate_file", "save_file"],
+          "types": ["cache", "desktop", "desktop"],
+          "frequency": "high",
+          "example": "export leads to Excel and save it to SharePoint"
+        },
+        {
+          "label": "fetch_entity__generate_file__send_slack_message",
+          "steps": ["fetch_entity", "generate_file", "send_slack_message"],
+          "types": ["cache", "desktop", "action"],
+          "frequency": "medium",
+          "example": "make a summary spreadsheet of deals and share in #sales"
+        },
+        {
+          "label": "fetch_emails__create_entity__send_slack_message",
+          "steps": ["fetch_emails", "create_entity", "send_slack_message"],
+          "types": ["cache", "action", "action"],
+          "frequency": "medium",
+          "example": "log that email as a lead and notify #sales on Slack"
+        },
+        {
+          "label": "fetch_calendar_events__generate_file__send_email",
+          "steps": ["fetch_calendar_events", "generate_file", "send_email"],
+          "types": ["cache", "desktop", "action"],
+          "frequency": "medium",
+          "example": "export this week's meetings to PDF and email it to the team"
+        },
+        {
+          "label": "read_file__create_entity__send_email",
+          "steps": ["read_file", "create_entity", "send_email"],
+          "types": ["desktop", "action", "action"],
+          "frequency": "medium",
+          "example": "import leads from the CSV, create them in Salesforce, and email a confirmation"
+        },
+        {
+          "label": "fetch_entity__generate_file__send_teams_message",
+          "steps": ["fetch_entity", "generate_file", "send_teams_message"],
+          "types": ["cache", "desktop", "action"],
+          "frequency": "low",
+          "example": "pull opportunities, make a report, and share in the Teams channel"
+        },
+        {
+          "label": "search_web__generate_file__send_email",
+          "steps": ["search_web", "generate_file", "send_email"],
+          "types": ["internal", "desktop", "action"],
+          "frequency": "low",
+          "example": "research the competitor, compile a brief, and email it to the team"
+        },
+        {
+          "label": "fetch_entity__send_email__remind",
+          "steps": ["fetch_entity", "send_email", "remind"],
+          "types": ["cache", "action", "attention"],
+          "frequency": "medium",
+          "example": "email the pipeline update and remind me to check replies tomorrow"
+        },
+        {
+          "label": "fetch_notion_page__generate_file__send_email",
+          "steps": ["fetch_notion_page", "generate_file", "send_email"],
+          "types": ["cache", "desktop", "action"],
+          "frequency": "low",
+          "example": "export the project tracker to PDF and email it to stakeholders"
+        }
+      ]
+    },
+
+    "system_labels": {
+      "description": "Special classifier labels not tied to tool execution",
+      "labels": [
+        "__OUT_OF_SCOPE__",
+        "__AMBIGUOUS__",
+        "__DESKTOP_ACTION__",
+        "request_missing_parameters"
+      ]
+    }
+  },
+
+  "stats": {
+    "single_tool_labels": 29,
+    "two_tool_composites": 30,
+    "three_tool_composites": 10,
+    "system_labels": 4,
+    "total_labels": 73,
+    "note": "Target ≥100 training pairs per label. High-frequency = 200+, Medium = 150+, Low = 100+."
+  }
+}

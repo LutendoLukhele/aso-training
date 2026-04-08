@@ -1,0 +1,266 @@
+{
+  "$schema": "ner-slot-vocab.schema.json",
+  "version": "1.0.0",
+  "description": "Slot-fill vocabulary for NER training data generation. Each slot type has realistic values used for mechanical template expansion (Phase 1) and paraphrase seeding (Phase 2).",
+
+  "tags": {
+    "DATE": {
+      "bio": ["B-DATE", "I-DATE"],
+      "description": "Temporal references: quarters, months, relative dates, absolutes",
+      "values": [
+        "today", "tomorrow", "yesterday", "this week", "next week", "last week",
+        "this month", "next month", "last month",
+        "Q1", "Q2", "Q3", "Q4",
+        "this quarter", "last quarter", "next quarter",
+        "January", "February", "March", "April", "May", "June",
+        "July", "August", "September", "October", "November", "December",
+        "this year", "last year", "next year",
+        "last 7 days", "last 30 days", "last 90 days",
+        "Monday", "Tuesday", "Wednesday", "Thursday", "Friday",
+        "the past week", "in the last hour", "since yesterday",
+        "before Friday", "after Monday", "by end of day",
+        "2024", "2025", "2026",
+        "first half", "second half", "H1", "H2",
+        "year to date", "month to date"
+      ]
+    },
+
+    "ENTITY_TYPE": {
+      "bio": ["B-ENTITY_TYPE", "I-ENTITY_TYPE"],
+      "description": "CRM object types as spoken by users",
+      "values": [
+        "leads", "contacts", "accounts", "opportunities", "deals",
+        "cases", "articles", "prospects", "customers", "companies",
+        "pipeline", "pipeline deals", "open deals", "closed deals",
+        "won deals", "lost deals", "active cases", "support tickets",
+        "new leads", "hot leads", "cold leads",
+        "enterprise accounts", "SMB accounts",
+        "meeting notes", "pages", "database rows"
+      ]
+    },
+
+    "FILTER_FIELD": {
+      "bio": ["B-FILTER_FIELD", "I-FILTER_FIELD"],
+      "description": "Filterable data fields",
+      "values": [
+        "revenue", "amount", "value", "deal size", "ARR", "MRR",
+        "stage", "status", "priority", "rating", "score", "lead score",
+        "owner", "assigned to", "rep", "sales rep",
+        "industry", "sector", "vertical",
+        "region", "territory", "country", "state", "city",
+        "source", "lead source", "campaign",
+        "created date", "close date", "last activity",
+        "probability", "win rate", "conversion rate",
+        "company size", "employee count", "headcount",
+        "type", "record type", "category"
+      ]
+    },
+
+    "FILTER_OP": {
+      "bio": ["B-FILTER_OP", "I-FILTER_OP"],
+      "description": "Comparison operators as natural language",
+      "values": [
+        "over", "above", "greater than", "more than", "exceeding", "at least",
+        "under", "below", "less than", "fewer than", "at most", "up to",
+        "between", "from … to", "in the range",
+        "equal to", "exactly", "is", "matching",
+        "not", "excluding", "except", "other than",
+        "top", "highest", "largest", "biggest",
+        "bottom", "lowest", "smallest", "least",
+        "containing", "with", "that have", "where"
+      ]
+    },
+
+    "FILTER_VAL": {
+      "bio": ["B-FILTER_VAL", "I-FILTER_VAL"],
+      "description": "Filter values — numbers, statuses, categories",
+      "values": [
+        "1M", "500K", "100K", "50K", "10K", "1 million", "5 million",
+        "open", "closed", "won", "lost", "pending", "active", "inactive",
+        "high", "medium", "low", "critical", "urgent",
+        "Prospecting", "Qualification", "Proposal", "Negotiation", "Closed Won", "Closed Lost",
+        "Enterprise", "Mid-Market", "SMB", "Startup",
+        "Technology", "Healthcare", "Finance", "Retail", "Manufacturing",
+        "North America", "EMEA", "APAC", "LATAM",
+        "inbound", "outbound", "referral", "partner", "web", "event"
+      ]
+    },
+
+    "RECIPIENT": {
+      "bio": ["B-RECIPIENT", "I-RECIPIENT"],
+      "description": "Email/message recipients — names, roles, groups",
+      "values": [
+        "Sarah", "John", "Mike", "Lisa", "David", "Emma", "Alex", "Chris",
+        "the team", "the IC", "the board", "my manager", "the sales team",
+        "the engineering team", "marketing", "the client", "the customer",
+        "stakeholders", "the VP", "the CEO", "the director",
+        "everyone", "all hands", "the group",
+        "Sarah Johnson", "John Smith", "Mike Chen", "Lisa Park"
+      ]
+    },
+
+    "PERSON": {
+      "bio": ["B-PERSON", "I-PERSON"],
+      "description": "Named individuals in non-recipient context",
+      "values": [
+        "John", "Sarah", "Mike", "Lisa", "David", "Emma", "Alex", "Chris",
+        "John Smith", "Sarah Johnson", "Mike Chen", "Lisa Park",
+        "the CEO", "the VP of Sales", "the account exec", "the rep",
+        "James", "Maria", "Robert", "Jennifer", "William", "Patricia"
+      ]
+    },
+
+    "FORMAT": {
+      "bio": ["B-FORMAT", "I-FORMAT"],
+      "description": "File format references for desktop file generation",
+      "values": [
+        "spreadsheet", "Excel", "xlsx", "CSV",
+        "document", "Word", "docx", "doc",
+        "presentation", "PowerPoint", "deck", "slides", "pptx",
+        "PDF", "pdf",
+        "report", "summary", "brief", "one-pager",
+        "table", "chart", "graph"
+      ]
+    },
+
+    "TEMPLATE": {
+      "bio": ["B-TEMPLATE", "I-TEMPLATE"],
+      "description": "Template references for file generation",
+      "values": [
+        "weekly report template", "monthly summary template",
+        "pipeline review template", "QBR template",
+        "deal summary template", "account plan template",
+        "meeting notes template", "project brief template",
+        "status update template", "executive summary template",
+        "the usual format", "standard layout", "my template"
+      ]
+    },
+
+    "FILEPATH": {
+      "bio": ["B-FILEPATH", "I-FILEPATH"],
+      "description": "File path references for read_file / save_file",
+      "values": [
+        "report.xlsx", "leads.csv", "summary.pdf", "notes.docx",
+        "the Excel file", "that PDF", "the spreadsheet", "the CSV",
+        "the report on my desktop", "the file from yesterday",
+        "Downloads/leads.csv", "Documents/report.xlsx",
+        "pipeline_q3.xlsx", "team_update.docx", "board_deck.pptx"
+      ]
+    },
+
+    "DESTINATION": {
+      "bio": ["B-DESTINATION", "I-DESTINATION"],
+      "description": "Save destinations for save_file",
+      "values": [
+        "SharePoint", "OneDrive", "Google Drive", "Dropbox",
+        "my desktop", "local", "Downloads", "Documents",
+        "the shared folder", "the team drive", "the project folder",
+        "my computer"
+      ]
+    },
+
+    "CHANNEL": {
+      "bio": ["B-CHANNEL", "I-CHANNEL"],
+      "description": "Messaging channel references",
+      "values": [
+        "#general", "#sales", "#engineering", "#eng", "#marketing",
+        "#support", "#random", "#announcements", "#deals", "#finance",
+        "#product", "#design", "#ops", "#leadership", "#standup",
+        "the project channel", "the dev channel", "the team channel",
+        "DM", "direct message"
+      ]
+    },
+
+    "PROVIDER": {
+      "bio": ["B-PROVIDER", "I-PROVIDER"],
+      "description": "Explicit provider/platform references",
+      "values": [
+        "Slack", "Teams", "Microsoft Teams", "Gmail", "Outlook",
+        "Salesforce", "Notion", "Google Calendar", "Calendar",
+        "on Slack", "in Teams", "via email", "via Gmail", "on Outlook",
+        "in Salesforce", "in Notion", "in the CRM"
+      ]
+    },
+
+    "SUBJECT": {
+      "bio": ["B-SUBJECT", "I-SUBJECT"],
+      "description": "Email/message subject references",
+      "values": [
+        "Q3 pipeline review", "project update", "meeting follow-up",
+        "weekly sync", "deal update", "status report",
+        "the proposal", "the contract", "the agreement",
+        "team standup notes", "action items", "next steps",
+        "budget approval", "headcount request", "launch plan"
+      ]
+    },
+
+    "REMINDER_TIME": {
+      "bio": ["B-REMINDER_TIME", "I-REMINDER_TIME"],
+      "description": "When to trigger a reminder",
+      "values": [
+        "in 2 hours", "in 30 minutes", "in 1 hour",
+        "tomorrow", "tomorrow morning", "tomorrow afternoon",
+        "end of day", "before the meeting", "after lunch",
+        "Monday", "next week", "in 3 days", "Friday at 3pm",
+        "before I leave", "first thing tomorrow"
+      ]
+    },
+
+    "COLOR": {
+      "bio": ["B-COLOR", "I-COLOR"],
+      "description": "Highlight colors for attention tools",
+      "values": [
+        "yellow", "red", "green", "blue", "orange", "purple",
+        "urgent", "important", "warning"
+      ]
+    },
+
+    "LABEL_TEXT": {
+      "bio": ["B-LABEL_TEXT", "I-LABEL_TEXT"],
+      "description": "User-defined labels for pin/highlight",
+      "values": [
+        "important", "follow up", "urgent", "review needed",
+        "waiting on response", "needs attention", "priority",
+        "key account", "at risk", "hot lead", "closing soon"
+      ]
+    },
+
+    "URL": {
+      "bio": ["B-URL", "I-URL"],
+      "description": "Web URL references for browse_url",
+      "values": [
+        "that link", "the article", "the page",
+        "the competitor's site", "their website",
+        "the filing", "the press release", "the blog post"
+      ]
+    },
+
+    "QUERY": {
+      "bio": ["B-QUERY", "I-QUERY"],
+      "description": "Search query terms for search_web / search_notes",
+      "values": [
+        "latest funding round", "Q3 earnings", "product launch",
+        "market analysis", "competitor pricing", "industry trends",
+        "customer feedback", "release notes", "documentation",
+        "best practices", "case studies", "benchmarks"
+      ]
+    },
+
+    "TASK_STATUS": {
+      "bio": ["B-TASK_STATUS", "I-TASK_STATUS"],
+      "description": "Status values for task/entity updates",
+      "values": [
+        "done", "complete", "finished", "closed", "resolved",
+        "in progress", "working on it", "started", "active",
+        "blocked", "on hold", "paused", "waiting",
+        "not started", "to do", "new", "open"
+      ]
+    }
+  },
+
+  "stats": {
+    "entity_types": 20,
+    "bio_tags": 41,
+    "note": "20 entity types × 2 (B + I) + 1 (O) = 41 BIO tags"
+  }
+}

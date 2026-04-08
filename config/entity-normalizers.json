@@ -1,0 +1,214 @@
+{
+  "$schema": "entity-normalizers.schema.json",
+  "version": "1.0.0",
+  "description": "Maps raw user language to normalized API values. Used by NER post-processing and cache resolution.",
+
+  "normalizers": {
+    "ENTITY_TYPE": {
+      "description": "Map spoken CRM object names to Salesforce API entity types",
+      "mapping": {
+        "leads": "Lead",
+        "lead": "Lead",
+        "prospects": "Lead",
+        "prospect": "Lead",
+        "new leads": "Lead",
+        "hot leads": "Lead",
+        "cold leads": "Lead",
+        "contacts": "Contact",
+        "contact": "Contact",
+        "people": "Contact",
+        "accounts": "Account",
+        "account": "Account",
+        "companies": "Account",
+        "company": "Account",
+        "enterprise accounts": "Account",
+        "SMB accounts": "Account",
+        "customers": "Account",
+        "opportunities": "Opportunity",
+        "opportunity": "Opportunity",
+        "deals": "Opportunity",
+        "deal": "Opportunity",
+        "pipeline": "Opportunity",
+        "pipeline deals": "Opportunity",
+        "open deals": "Opportunity",
+        "closed deals": "Opportunity",
+        "won deals": "Opportunity",
+        "lost deals": "Opportunity",
+        "cases": "Case",
+        "case": "Case",
+        "support tickets": "Case",
+        "tickets": "Case",
+        "active cases": "Case",
+        "articles": "Article",
+        "article": "Article",
+        "pages": "NotionPage",
+        "page": "NotionPage",
+        "meeting notes": "NotionPage",
+        "notes": "NotionPage",
+        "database rows": "NotionDatabaseRow"
+      }
+    },
+
+    "FORMAT": {
+      "description": "Map spoken file format names to output format codes",
+      "mapping": {
+        "spreadsheet": "xlsx",
+        "Excel": "xlsx",
+        "xlsx": "xlsx",
+        "xls": "xlsx",
+        "CSV": "csv",
+        "csv": "csv",
+        "document": "docx",
+        "Word": "docx",
+        "Word doc": "docx",
+        "docx": "docx",
+        "doc": "docx",
+        "presentation": "pptx",
+        "PowerPoint": "pptx",
+        "deck": "pptx",
+        "slides": "pptx",
+        "pptx": "pptx",
+        "PDF": "pdf",
+        "pdf": "pdf",
+        "report": "pdf",
+        "summary": "pdf",
+        "brief": "pdf",
+        "one-pager": "pdf",
+        "table": "xlsx",
+        "chart": "xlsx"
+      }
+    },
+
+    "FILTER_OP": {
+      "description": "Map natural language comparison operators to SOQL/API operators",
+      "mapping": {
+        "over": "greaterThan",
+        "above": "greaterThan",
+        "greater than": "greaterThan",
+        "more than": "greaterThan",
+        "exceeding": "greaterThan",
+        "at least": "greaterOrEqual",
+        "under": "lessThan",
+        "below": "lessThan",
+        "less than": "lessThan",
+        "fewer than": "lessThan",
+        "at most": "lessOrEqual",
+        "up to": "lessOrEqual",
+        "between": "between",
+        "equal to": "equals",
+        "exactly": "equals",
+        "is": "equals",
+        "matching": "equals",
+        "not": "notEquals",
+        "excluding": "notEquals",
+        "except": "notEquals",
+        "other than": "notEquals",
+        "containing": "contains",
+        "with": "contains",
+        "that have": "contains",
+        "where": "contains"
+      }
+    },
+
+    "FILTER_VAL_NUMERIC": {
+      "description": "Map shorthand numeric values to actual numbers",
+      "mapping": {
+        "1M": 1000000,
+        "1 million": 1000000,
+        "5M": 5000000,
+        "5 million": 5000000,
+        "10M": 10000000,
+        "500K": 500000,
+        "500k": 500000,
+        "100K": 100000,
+        "100k": 100000,
+        "50K": 50000,
+        "50k": 50000,
+        "10K": 10000,
+        "10k": 10000
+      }
+    },
+
+    "DATE": {
+      "description": "Map spoken date references to resolution strategies",
+      "mapping": {
+        "today": { "strategy": "relative", "offset": 0, "unit": "day" },
+        "tomorrow": { "strategy": "relative", "offset": 1, "unit": "day" },
+        "yesterday": { "strategy": "relative", "offset": -1, "unit": "day" },
+        "this week": { "strategy": "range", "scope": "week", "offset": 0 },
+        "next week": { "strategy": "range", "scope": "week", "offset": 1 },
+        "last week": { "strategy": "range", "scope": "week", "offset": -1 },
+        "this month": { "strategy": "range", "scope": "month", "offset": 0 },
+        "next month": { "strategy": "range", "scope": "month", "offset": 1 },
+        "last month": { "strategy": "range", "scope": "month", "offset": -1 },
+        "Q1": { "strategy": "quarter", "quarter": 1 },
+        "Q2": { "strategy": "quarter", "quarter": 2 },
+        "Q3": { "strategy": "quarter", "quarter": 3 },
+        "Q4": { "strategy": "quarter", "quarter": 4 },
+        "this quarter": { "strategy": "quarter", "offset": 0 },
+        "last quarter": { "strategy": "quarter", "offset": -1 },
+        "next quarter": { "strategy": "quarter", "offset": 1 },
+        "this year": { "strategy": "range", "scope": "year", "offset": 0 },
+        "last year": { "strategy": "range", "scope": "year", "offset": -1 },
+        "year to date": { "strategy": "ytd" },
+        "month to date": { "strategy": "mtd" }
+      }
+    },
+
+    "DESTINATION": {
+      "description": "Map spoken destinations to save targets",
+      "mapping": {
+        "SharePoint": "sharepoint",
+        "OneDrive": "onedrive",
+        "Google Drive": "gdrive",
+        "Dropbox": "dropbox",
+        "my desktop": "local:desktop",
+        "local": "local:downloads",
+        "Downloads": "local:downloads",
+        "Documents": "local:documents",
+        "the shared folder": "sharepoint:shared",
+        "the team drive": "gdrive:team",
+        "the project folder": "sharepoint:project",
+        "my computer": "local:downloads"
+      }
+    },
+
+    "PROVIDER": {
+      "description": "Map spoken provider names to provider config keys",
+      "mapping": {
+        "Slack": "slack",
+        "on Slack": "slack",
+        "Teams": "microsoft-teams",
+        "Microsoft Teams": "microsoft-teams",
+        "in Teams": "microsoft-teams",
+        "Gmail": "google-mail-ynxw",
+        "via Gmail": "google-mail-ynxw",
+        "via email": "google-mail-ynxw",
+        "Outlook": "outlook",
+        "on Outlook": "outlook",
+        "Salesforce": "salesforce-ybzg",
+        "in Salesforce": "salesforce-ybzg",
+        "in the CRM": "salesforce-ybzg",
+        "Notion": "notion",
+        "in Notion": "notion",
+        "Google Calendar": "google-calendar",
+        "Calendar": "google-calendar"
+      }
+    },
+
+    "COLOR": {
+      "description": "Map color/urgency words to highlight color values",
+      "mapping": {
+        "yellow": "yellow",
+        "red": "red",
+        "green": "green",
+        "blue": "blue",
+        "orange": "orange",
+        "purple": "purple",
+        "urgent": "red",
+        "important": "orange",
+        "warning": "yellow"
+      }
+    }
+  }
+}

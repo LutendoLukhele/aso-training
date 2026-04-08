@@ -1,0 +1,25 @@
+node_modules/
+dist/
+
+# Generated training data (large files, regenerate from scripts)
+data/*.jsonl
+
+# Model artifacts
+models/intent_classifier/*.onnx
+models/ner_extractor/*.onnx
+
+# Eval outputs
+data/confusion_matrix.json
+data/ner_results.json
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+
+# Env
+.env
+.env.local
