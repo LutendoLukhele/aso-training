@@ -12,6 +12,7 @@
 
 import * as fs from 'fs';
 import * as path from 'path';
+import { buildSteps, buildParamSchema } from './lib/orchestration';
 
 interface SlotVocab {
   tags: Record<string, { bio: string[]; values: string[] }>;
@@ -150,20 +151,7 @@ function expandDesktopTemplate(
   }
 
   const toolNames = template.intent_label.split('__').filter(n => !n.startsWith('_'));
-  const TOOL_PROVIDERS_MAP: Record<string, any> = {
-    fetch_entity: { provider: 'salesforce-ybzg', source: 'cache' },
-    generate_file: { provider: '__DESKTOP__', source: 'desktop' },
-    save_file: { provider: '__DESKTOP__', source: 'desktop' },
-    read_file: { provider: '__DESKTOP__', source: 'desktop' },
-    send_email: { provider: 'google-mail-ynxw', source: 'action' },
-    send_slack_message: { provider: 'slack', source: 'action' },
-    send_teams_message: { provider: 'microsoft-teams', source: 'action' },
-    create_entity: { provider: 'salesforce-ybzg', source: 'action' },
-    highlight: { provider: '__DESKTOP__', source: 'attention' },
-    pin: { provider: '__DESKTOP__', source: 'attention' },
-    remind: { provider: '__DESKTOP__', source: 'attention' },
-    fetch_emails: { provider: 'google-mail-ynxw', source: 'cache' },
-  };
+// Provider roles loaded from orchestration-schema.json via lib/orchestration.ts
 
   return {
     text: tokens.join(' '),
@@ -171,12 +159,9 @@ function expandDesktopTemplate(
     tokens,
     ner_labels: nerLabels,
     resolved_params: resolvedParams,
+    param_schema: buildParamSchema(toolNames, resolvedParams),
     plan_template: template.intent_label,
-    steps: toolNames.map(t => ({
-      tool: t,
-      source: TOOL_PROVIDERS_MAP[t]?.source || 'desktop',
-      provider: TOOL_PROVIDERS_MAP[t]?.provider || '__DESKTOP__',
-    })),
+    steps: buildSteps(toolNames, resolvedParams),
     phase: 'phase6_desktop_composites',
     category: template.category,
   };

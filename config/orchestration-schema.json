@@ -1,0 +1,140 @@
+{
+  "$schema": "orchestration-schema.schema.json",
+  "version": "1.0.0",
+  "description": "Semantic orchestration metadata for ASO training data generation. providerRoles replaces hardcoded Nango config keys with symbolic roles resolved at runtime via ProviderAwareToolFilter. paramMappings documents which NER slot fills which tool argument.",
+
+  "providerRoles": {
+    "request_missing_parameters": { "role": "__META__",      "source": "meta"      },
+    "fetch_emails":               { "role": "__EMAIL__",     "source": "cache"     },
+    "send_email":                 { "role": "__EMAIL__",     "source": "action"    },
+    "fetch_calendar_events":      { "role": "__CALENDAR__",  "source": "cache"     },
+    "create_calendar_event":      { "role": "__CALENDAR__",  "source": "action"    },
+    "update_calendar_event":      { "role": "__CALENDAR__",  "source": "action"    },
+    "fetch_entity":               { "role": "__CRM__",       "source": "cache"     },
+    "create_entity":              { "role": "__CRM__",       "source": "action"    },
+    "update_entity":              { "role": "__CRM__",       "source": "action"    },
+    "fetch_outlook_entity":       { "role": "__OUTLOOK__",   "source": "cache"     },
+    "create_outlook_entity":      { "role": "__OUTLOOK__",   "source": "action"    },
+    "update_outlook_entity":      { "role": "__OUTLOOK__",   "source": "action"    },
+    "fetch_outlook_event_body":   { "role": "__OUTLOOK__",   "source": "cache"     },
+    "fetch_notion_page":          { "role": "__NOTES__",     "source": "cache"     },
+    "create_notion_page":         { "role": "__NOTES__",     "source": "action"    },
+    "update_notion_page":         { "role": "__NOTES__",     "source": "action"    },
+    "create_note":                { "role": "__NOTES__",     "source": "action"    },
+    "search_notes":               { "role": "__NOTES__",     "source": "cache"     },
+    "send_slack_message":         { "role": "__SLACK__",     "source": "action"    },
+    "fetch_slack_messages":       { "role": "__SLACK__",     "source": "cache"     },
+    "fetch_teams_entity":         { "role": "__TEAMS__",     "source": "cache"     },
+    "send_teams_message":         { "role": "__TEAMS__",     "source": "action"    },
+    "generate_file":              { "role": "__DESKTOP__",   "source": "desktop"   },
+    "save_file":                  { "role": "__DESKTOP__",   "source": "desktop"   },
+    "read_file":                  { "role": "__DESKTOP__",   "source": "desktop"   },
+    "highlight":                  { "role": "__DESKTOP__",   "source": "attention" },
+    "pin":                        { "role": "__DESKTOP__",   "source": "attention" },
+    "remind":                     { "role": "__DESKTOP__",   "source": "attention" },
+    "browse_url":                 { "role": "__INTERNAL__",  "source": "internal"  },
+    "search_web":                 { "role": "__INTERNAL__",  "source": "internal"  }
+  },
+
+  "paramMappings": {
+    "fetch_entity": {
+      "entityType":          { "from_slot": "ENTITY_TYPE",  "normalize": true  },
+      "filters.dateRange":   { "from_slot": "DATE",         "normalize": false },
+      "filters.field":       { "from_slot": "FILTER_FIELD", "normalize": false },
+      "filters.op":          { "from_slot": "FILTER_OP",    "normalize": false },
+      "filters.value":       { "from_slot": "FILTER_VAL",   "normalize": false }
+    },
+    "create_entity": {
+      "entityType":          { "from_slot": "ENTITY_TYPE",  "normalize": true  }
+    },
+    "update_entity": {
+      "entityType":          { "from_slot": "ENTITY_TYPE",  "normalize": true  },
+      "status":              { "from_slot": "TASK_STATUS",  "normalize": false }
+    },
+    "fetch_emails": {
+      "filters.sender":      { "from_slot": "PERSON",       "normalize": false },
+      "filters.subject":     { "from_slot": "SUBJECT",      "normalize": false },
+      "filters.dateRange":   { "from_slot": "DATE",         "normalize": false }
+    },
+    "send_email": {
+      "to":                  { "from_slot": "RECIPIENT",    "normalize": false },
+      "subject":             { "from_slot": "SUBJECT",      "normalize": false }
+    },
+    "fetch_calendar_events": {
+      "dateRange":           { "from_slot": "DATE",         "normalize": false }
+    },
+    "create_calendar_event": {
+      "date":                { "from_slot": "DATE",         "normalize": false },
+      "attendees":           { "from_slot": "RECIPIENT",    "normalize": false }
+    },
+    "update_calendar_event": {
+      "date":                { "from_slot": "DATE",         "normalize": false }
+    },
+    "fetch_notion_page": {
+      "query":               { "from_slot": "SUBJECT",      "normalize": false }
+    },
+    "create_notion_page": {
+      "title":               { "from_slot": "SUBJECT",      "normalize": false }
+    },
+    "update_notion_page": {
+      "title":               { "from_slot": "SUBJECT",      "normalize": false }
+    },
+    "create_note": {
+      "title":               { "from_slot": "SUBJECT",      "normalize": false }
+    },
+    "search_notes": {
+      "query":               { "from_slot": "QUERY",        "normalize": false }
+    },
+    "send_slack_message": {
+      "channel":             { "from_slot": "CHANNEL",      "normalize": false }
+    },
+    "fetch_slack_messages": {
+      "channel":             { "from_slot": "CHANNEL",      "normalize": false }
+    },
+    "send_teams_message": {
+      "channel":             { "from_slot": "CHANNEL",      "normalize": false }
+    },
+    "fetch_teams_entity": {
+      "channel":             { "from_slot": "CHANNEL",      "normalize": false }
+    },
+    "generate_file": {
+      "format":              { "from_slot": "FORMAT",       "normalize": true  },
+      "template":            { "from_slot": "TEMPLATE",     "normalize": false }
+    },
+    "save_file": {
+      "destination":         { "from_slot": "DESTINATION",  "normalize": false }
+    },
+    "read_file": {
+      "filePath":            { "from_slot": "FILEPATH",     "normalize": false }
+    },
+    "highlight": {
+      "entityType":          { "from_slot": "ENTITY_TYPE",  "normalize": true  },
+      "color":               { "from_slot": "COLOR",        "normalize": false },
+      "label":               { "from_slot": "LABEL_TEXT",   "normalize": false }
+    },
+    "pin": {
+      "entityType":          { "from_slot": "ENTITY_TYPE",  "normalize": true  }
+    },
+    "remind": {
+      "when":                { "from_slot": "REMINDER_TIME","normalize": false }
+    },
+    "browse_url": {
+      "url":                 { "from_slot": "URL",          "normalize": false }
+    },
+    "search_web": {
+      "query":               { "from_slot": "QUERY",        "normalize": false }
+    },
+    "fetch_outlook_entity": {
+      "subject":             { "from_slot": "SUBJECT",      "normalize": false },
+      "dateRange":           { "from_slot": "DATE",         "normalize": false }
+    },
+    "fetch_outlook_event_body": {
+      "subject":             { "from_slot": "SUBJECT",      "normalize": false }
+    }
+  },
+
+  "notes": {
+    "providerRoles": "Symbolic roles are resolved at runtime by ProviderAwareToolFilter which queries the user's active connections to map __CRM__ → salesforce-ybzg|hubspot, __EMAIL__ → google-mail-ynxw|outlook, etc.",
+    "paramMappings": "from_slot references ner-slot-vocab.json tag keys. normalize:true means use entity-normalizers.json mapping (e.g. 'leads'→'Lead'). The `arguments` field on each step in training data is the resolved version with actual extracted values filled in."
+  }
+}

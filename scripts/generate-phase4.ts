@@ -13,6 +13,7 @@
 
 import * as fs from 'fs';
 import * as path from 'path';
+import { buildSteps, buildParamSchema } from './lib/orchestration';
 
 interface TrainingPair {
   text: string;
@@ -20,6 +21,7 @@ interface TrainingPair {
   tokens: string[];
   ner_labels: string[];
   resolved_params: Record<string, any>;
+  param_schema: Record<string, { tool: string; arg: string; normalize: boolean }>;
   plan_template: string;
   steps: any[];
   phase: string;
@@ -136,14 +138,21 @@ function expandFilterTemplate(combo: FilterCombo, vocab: SlotVocab): TrainingPai
     resolved_params: {
       ENTITY_TYPE: { raw: entityType, source: 'template' },
       ...(text.includes(date) ? { DATE: { raw: date, source: 'template' } } : {}),
-      filters: filters.map(f => ({
-        field: { raw: f.field },
-        operator: { raw: f.op },
-        value: { raw: f.val },
-      })),
+      FILTER_FIELD: filters[0] ? { raw: filters[0].field, source: 'template' } : undefined,
+      FILTER_OP:    filters[0] ? { raw: filters[0].op,    source: 'template' } : undefined,
+      FILTER_VAL:   filters[0] ? { raw: filters[0].val,   source: 'template' } : undefined,
     },
+    param_schema: buildParamSchema(['fetch_entity'], {
+      ENTITY_TYPE: { raw: entityType },
+      ...(text.includes(date) ? { DATE: { raw: date } } : {}),
+      ...(filters[0] ? { FILTER_FIELD: { raw: filters[0].field }, FILTER_OP: { raw: filters[0].op }, FILTER_VAL: { raw: filters[0].val } } : {}),
+    }),
     plan_template: 'fetch_entity',
-    steps: [{ tool: 'fetch_entity', source: 'cache', provider: 'salesforce-ybzg' }],
+    steps: buildSteps(['fetch_entity'], {
+      ENTITY_TYPE: { raw: entityType },
+      ...(text.includes(date) ? { DATE: { raw: date } } : {}),
+      ...(filters[0] ? { FILTER_FIELD: { raw: filters[0].field }, FILTER_OP: { raw: filters[0].op }, FILTER_VAL: { raw: filters[0].val } } : {}),
+    }),
     phase: 'phase4_complex_filters',
   };
 }

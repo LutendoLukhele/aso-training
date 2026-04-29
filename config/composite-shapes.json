@@ -301,6 +301,13 @@
           "example": "import leads from the CSV, create them in Salesforce, and email a confirmation"
         },
         {
+          "label": "read_file__generate_file__send_email",
+          "steps": ["read_file", "generate_file", "send_email"],
+          "types": ["desktop", "desktop", "action"],
+          "frequency": "medium",
+          "example": "create a PDF from that file and email it to the team"
+        },
+        {
           "label": "fetch_entity__generate_file__send_teams_message",
           "steps": ["fetch_entity", "generate_file", "send_teams_message"],
           "types": ["cache", "desktop", "action"],
@@ -345,9 +352,9 @@
   "stats": {
     "single_tool_labels": 29,
     "two_tool_composites": 30,
-    "three_tool_composites": 10,
+    "three_tool_composites": 11,
     "system_labels": 4,
-    "total_labels": 73,
+    "total_labels": 74,
     "note": "Target ≥100 training pairs per label. High-frequency = 200+, Medium = 150+, Low = 100+."
   }
 }

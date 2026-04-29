@@ -16,8 +16,8 @@ const CONFIG_DIR = join(__dirname, "..", "config");
 
 interface TrainingPair {
   text: string;
-  intent: string;
-  bio_tags?: string[];
+  intent_label: string;
+  ner_labels?: string[];
   source?: string;
 }
 
@@ -30,9 +30,9 @@ function loadValidTags(): Set<string> {
   }
   const vocab = JSON.parse(readFileSync(vocabPath, "utf-8"));
   const tags = new Set<string>(["O"]);
-  for (const slot of Object.values(vocab) as any[]) {
-    if (slot.bio_tags) {
-      for (const tag of slot.bio_tags) {
+  for (const slot of Object.values(vocab.tags) as any[]) {
+    if (slot.bio) {
+      for (const tag of slot.bio) {
         tags.add(tag);
       }
     }
@@ -50,17 +50,17 @@ function loadValidIntents(): Set<string> {
   const shapes = JSON.parse(readFileSync(shapesPath, "utf-8"));
   const intents = new Set<string>();
 
-  if (shapes.single_tool) {
-    for (const label of shapes.single_tool) intents.add(label);
+  if (shapes.shapes?.single_tool) {
+    for (const label of shapes.shapes.single_tool.labels) intents.add(label);
   }
-  if (shapes.two_tool_composites) {
-    for (const c of shapes.two_tool_composites) intents.add(c.label);
+  if (shapes.shapes?.two_tool_composites) {
+    for (const c of shapes.shapes.two_tool_composites.labels) intents.add(c.label);
   }
-  if (shapes.three_tool_composites) {
-    for (const c of shapes.three_tool_composites) intents.add(c.label);
+  if (shapes.shapes?.three_tool_composites) {
+    for (const c of shapes.shapes.three_tool_composites.labels) intents.add(c.label);
   }
-  if (shapes.system_labels) {
-    for (const label of shapes.system_labels) intents.add(label);
+  if (shapes.shapes?.system_labels) {
+    for (const label of shapes.shapes.system_labels.labels) intents.add(label);
   }
 
   return intents;
@@ -90,40 +90,40 @@ function validatePair(
     errors.push({ file, line: lineNum, type: "MISSING_TEXT", message: "Missing or invalid 'text' field" });
     return errors; // can't validate further
   }
-  if (!pair.intent || typeof pair.intent !== "string") {
-    errors.push({ file, line: lineNum, type: "MISSING_INTENT", message: "Missing or invalid 'intent' field", text: pair.text });
+  if (!pair.intent_label || typeof pair.intent_label !== "string") {
+    errors.push({ file, line: lineNum, type: "MISSING_INTENT", message: "Missing or invalid 'intent_label' field", text: pair.text });
     return errors;
   }
 
   // 2. Valid intent
-  if (!validIntents.has(pair.intent)) {
+  if (!validIntents.has(pair.intent_label)) {
     errors.push({
       file, line: lineNum, type: "UNKNOWN_INTENT",
-      message: `Unknown intent: "${pair.intent}"`,
+      message: `Unknown intent: "${pair.intent_label}"`,
       text: pair.text,
     });
   }
 
   // 3. BIO tag validation (if tags present)
-  if (!pair.bio_tags) return errors;
-  if (!Array.isArray(pair.bio_tags)) {
-    errors.push({ file, line: lineNum, type: "INVALID_BIO", message: "bio_tags is not an array", text: pair.text });
+  if (!pair.ner_labels) return errors;
+  if (!Array.isArray(pair.ner_labels)) {
+    errors.push({ file, line: lineNum, type: "INVALID_BIO", message: "ner_labels is not an array", text: pair.text });
     return errors;
   }
 
   const tokens = pair.text.split(/\s+/).filter(Boolean);
 
   // 3a. Tag count must match token count
-  if (pair.bio_tags.length !== tokens.length) {
+  if (pair.ner_labels.length !== tokens.length) {
     errors.push({
       file, line: lineNum, type: "TAG_COUNT_MISMATCH",
-      message: `Token count (${tokens.length}) != tag count (${pair.bio_tags.length})`,
+      message: `Token count (${tokens.length}) != tag count (${pair.ner_labels.length})`,
       text: pair.text,
     });
   }
 
   // 3b. No unknown tags
-  for (const tag of pair.bio_tags) {
+  for (const tag of pair.ner_labels) {
     if (!validTags.has(tag)) {
       errors.push({
         file, line: lineNum, type: "UNKNOWN_TAG",
@@ -135,8 +135,8 @@ function validatePair(
   }
 
   // 3c. I-TAG must follow B-TAG or I-TAG of same type
-  for (let i = 0; i < pair.bio_tags.length; i++) {
-    const tag = pair.bio_tags[i];
+  for (let i = 0; i < pair.ner_labels.length; i++) {
+    const tag = pair.ner_labels[i];
     if (tag.startsWith("I-")) {
       const entityType = tag.slice(2);
       if (i === 0) {
@@ -147,7 +147,7 @@ function validatePair(
         });
         break;
       }
-      const prev = pair.bio_tags[i - 1];
+      const prev = pair.ner_labels[i - 1];
       const validPrev = prev === `B-${entityType}` || prev === `I-${entityType}`;
       if (!validPrev) {
         errors.push({
@@ -162,9 +162,9 @@ function validatePair(
 
   // 3d. Check for empty entity spans (B-TAG immediately followed by different entity without content)
   // This is a soft warning, not an error
-  for (let i = 0; i < pair.bio_tags.length - 1; i++) {
-    const tag = pair.bio_tags[i];
-    const next = pair.bio_tags[i + 1];
+  for (let i = 0; i < pair.ner_labels.length - 1; i++) {
+    const tag = pair.ner_labels[i];
+    const next = pair.ner_labels[i + 1];
     if (tag.startsWith("B-") && next.startsWith("B-") && tag !== next) {
       // Single-token entities are fine, but flag for review if suspicious
     }
@@ -199,7 +199,7 @@ function validateFile(
       continue;
     }
 
-    if (pair.bio_tags) withBio++;
+    if (pair.ner_labels) withBio++;
     errors.push(...validatePair(pair, fileName, i + 1, validTags, validIntents));
   }
 

@@ -11,8 +11,8 @@ const DATA_DIR = join(__dirname, "..", "data");
 
 interface TrainingPair {
   text: string;
-  intent: string;
-  bio_tags?: string[];
+  intent_label: string;
+  ner_labels?: string[];
   source?: string;
   [key: string]: unknown;
 }
@@ -25,7 +25,7 @@ function collectPairs(): TrainingPair[] {
   }
 
   const files = readdirSync(DATA_DIR)
-    .filter((f) => f.endsWith(".jsonl") && !f.startsWith("train") && !f.startsWith("val") && !f.startsWith("test") && !f.startsWith("combined"))
+    .filter((f) => f.endsWith(".jsonl") && !f.startsWith("train") && !f.startsWith("val") && !f.startsWith("test") && !f.startsWith("combined") && !f.includes("_raw"))
     .sort();
 
   if (files.length === 0) {
@@ -61,7 +61,7 @@ function deduplicate(pairs: TrainingPair[]): TrainingPair[] {
   const unique: TrainingPair[] = [];
 
   for (const p of pairs) {
-    const key = `${p.text.toLowerCase().trim()}|||${p.intent}`;
+    const key = `${p.text.toLowerCase().trim()}|||${p.intent_label}`;
     if (!seen.has(key)) {
       seen.add(key);
       unique.push(p);
@@ -90,9 +90,9 @@ function stratifiedSplit(
   // Group by intent
   const byIntent = new Map<string, TrainingPair[]>();
   for (const p of pairs) {
-    const list = byIntent.get(p.intent) || [];
+    const list = byIntent.get(p.intent_label) || [];
     list.push(p);
-    byIntent.set(p.intent, list);
+    byIntent.set(p.intent_label, list);
   }
 
   const train: TrainingPair[] = [];
@@ -133,7 +133,7 @@ function writeJsonl(path: string, pairs: TrainingPair[]): void {
 function printDistribution(name: string, pairs: TrainingPair[]): void {
   const dist = new Map<string, number>();
   for (const p of pairs) {
-    dist.set(p.intent, (dist.get(p.intent) || 0) + 1);
+    dist.set(p.intent_label, (dist.get(p.intent_label) || 0) + 1);
   }
   const sorted = [...dist.entries()].sort((a, b) => b[1] - a[1]);
   console.log(`\n${name} distribution (${pairs.length} total, ${sorted.length} labels):`);
@@ -182,10 +182,10 @@ function main(): void {
   printDistribution("Test", test);
 
   // Quick coverage check
-  const allLabels = new Set(unique.map((p) => p.intent));
-  const trainLabels = new Set(train.map((p) => p.intent));
-  const valLabels = new Set(val.map((p) => p.intent));
-  const testLabels = new Set(test.map((p) => p.intent));
+  const allLabels = new Set(unique.map((p) => p.intent_label));
+  const trainLabels = new Set(train.map((p) => p.intent_label));
+  const valLabels = new Set(val.map((p) => p.intent_label));
+  const testLabels = new Set(test.map((p) => p.intent_label));
 
   const missingTrain = [...allLabels].filter((l) => !trainLabels.has(l));
   const missingVal = [...allLabels].filter((l) => !valLabels.has(l));

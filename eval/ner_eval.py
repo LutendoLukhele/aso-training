@@ -125,7 +125,7 @@ def evaluate_ner(gold_path: str, pred_path: str | None = None):
     pairs_with_tags = 0
 
     for i, gold_item in enumerate(gold_data):
-        gold_tags = gold_item.get("bio_tags")
+        gold_tags = gold_item.get("ner_labels")
         if not gold_tags:
             continue
 
@@ -134,7 +134,7 @@ def evaluate_ner(gold_path: str, pred_path: str | None = None):
             continue  # skip misaligned
 
         pred_item = pred_data[i]
-        pred_tags = pred_item.get("predicted_bio_tags", pred_item.get("bio_tags", []))
+        pred_tags = pred_item.get("predicted_ner_labels", pred_item.get("ner_labels", []))
         if not pred_tags or len(pred_tags) != len(tokens):
             continue
 
@@ -217,7 +217,7 @@ def evaluate_ner(gold_path: str, pred_path: str | None = None):
 def main():
     if len(sys.argv) < 2:
         print("Usage: python ner_eval.py <gold.jsonl> [pred.jsonl]")
-        print("  If single file: expects both 'bio_tags' and 'predicted_bio_tags' fields")
+        print("  If single file: expects both 'ner_labels' and 'predicted_ner_labels' fields")
         print("  If two files: matched by line index")
         sys.exit(1)
 

@@ -49,6 +49,196 @@ const SYSTEM_PROMPT = `You are a training data paraphraser for an AI assistant. 
 5. Return ONLY the rephrased sentence. No explanations, no quotes.
 6. Keep the same intent — the user is still trying to do the same action.`;
 
+// ─── Enhanced local paraphraser ─────────────────────────────────────────────
+
+function isBracketToken(tok: string): boolean {
+  return /^\[[A-Z_]+:[^\]]+\]$/.test(tok);
+}
+
+/** FNV-1a hash for deterministic seed from string. */
+function hashString(s: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return Math.abs(h >>> 0);
+}
+
+function pick<T>(arr: T[], seed: number): T {
+  return arr[seed % arr.length];
+}
+
+type Rewriter = (core: string) => string;
+
+const FORMAL_REWRITERS: Rewriter[] = [
+  c => `Please ${c}`,
+  c => `Kindly ${c}`,
+  c => `Could you please ${c}`,
+  c => `I would like you to ${c}`,
+  c => `Would you be able to ${c}`,
+  c => `I would appreciate it if you could ${c}`,
+  c => `Please go ahead and ${c}`,
+  c => `I need you to ${c}`,
+  c => `At your earliest convenience, please ${c}`,
+  c => `I am requesting that you ${c}`,
+];
+
+const CASUAL_REWRITERS: Rewriter[] = [
+  c => `hey ${c}`,
+  c => `can you ${c}`,
+  c => `mind ${c}`,
+  c => `could you just ${c}`,
+  c => `can you go ahead and ${c}`,
+  c => `hey can you ${c}`,
+  c => `do me a favour and ${c}`,
+  c => `yo, ${c}`,
+  c => `help me ${c}`,
+  c => `need you to ${c}`,
+];
+
+const VERBOSE_REWRITERS: Rewriter[] = [
+  c => `When you get a moment, could you ${c} so I can keep things moving`,
+  c => `I need a bit more detail here, so please ${c} when possible`,
+  c => `Could you ${c} and include any relevant context you have`,
+  c => `As a follow-up, please ${c} so we can proceed with the next steps`,
+  c => `I'd like to review this, so could you ${c} and make sure it's up to date`,
+  c => `Before our next meeting, please ${c} so I have everything I need`,
+  c => `Just a heads up — I need you to ${c} at some point today`,
+  c => `If you have a chance, it would be helpful if you could ${c}`,
+  c => `I wanted to check in — could you ${c} when you get a minute`,
+  c => `For context, I'm going to need you to ${c} fairly soon`,
+];
+
+// Multi-token phrase → synonym table (sorted longest-first at build time).
+// Each tuple: [pattern, replacements].
+// Replacements that change the valency (e.g. "send" → "compose") must include
+// any required preposition so downstream text stays grammatical.
+const PHRASE_SWAPS: Array<[RegExp, string[]]> = (([
+  ['show me the',  ['show me the', 'display the', 'pull up the', 'bring up the', 'list the']],
+  ['show me',      ['show me', 'display', 'pull up', 'give me', 'list']],
+  ['pull up',      ['pull up', 'open', 'bring up', 'load', 'display']],
+  ['browse to',    ['browse to', 'navigate to', 'open', 'go to', 'visit']],
+  ['navigate to',  ['navigate to', 'open', 'go to', 'load', 'visit']],
+  ['go to',        ['go to', 'navigate to', 'open', 'visit', 'load']],
+  ['look up',      ['look up', 'find', 'search for', 'locate', 'query']],
+  ['find me',      ['find me', 'locate', 'grab', 'retrieve']],
+  ['search for',   ['search for', 'look up', 'find', 'query', 'hunt for']],
+  ['search',       ['search', 'look through', 'scan for', 'query', 'hunt for']],
+  ['pull',         ['pull', 'fetch', 'get', 'retrieve', 'grab', 'load']],
+  ['fetch',        ['fetch', 'pull', 'get', 'retrieve', 'grab', 'load']],
+  ['retrieve',     ['retrieve', 'fetch', 'pull', 'get', 'grab', 'load']],
+  ['get',          ['get', 'fetch', 'pull', 'retrieve', 'grab', 'load']],
+  // send/post keep their preposition intact — only swap the leading verb
+  ['send',         ['send', 'dispatch', 'fire off', 'push', 'shoot']],
+  ['post',         ['post', 'send', 'drop', 'push', 'share']],
+  ['dispatch',     ['dispatch', 'send', 'fire off', 'push']],
+  ['create',       ['create', 'set up', 'spin up', 'make', 'add', 'build']],
+  ['set up',       ['set up', 'create', 'spin up', 'add', 'build']],
+  ['update',       ['update', 'revise', 'modify', 'edit', 'amend', 'change']],
+  ['edit',         ['edit', 'update', 'modify', 'revise', 'change', 'amend']],
+  ['modify',       ['modify', 'edit', 'update', 'revise', 'change']],
+  ['find',         ['find', 'locate', 'look up', 'grab', 'track down']],
+  ['read',         ['read', 'review', 'scan', 'open', 'check', 'look at']],
+  ['review',       ['review', 'read', 'scan', 'check', 'look over']],
+  ['open',         ['open', 'launch', 'load', 'access', 'pull up']],
+  ['save',         ['save', 'store', 'export', 'keep', 'archive']],
+  ['generate',     ['generate', 'draft', 'produce', 'create', 'write up', 'put together']],
+  ['draft',        ['draft', 'generate', 'write', 'prepare', 'create', 'put together']],
+  ['remind',       ['remind', 'nudge', 'ping', 'alert']],
+  ['write to',     ['write to', 'message', 'ping', 'drop a line to']],
+  ['message',      ['message', 'notify', 'ping', 'chat with']],
+  ['notify',       ['notify', 'ping', 'message', 'alert']],
+  ['add',          ['add', 'create', 'register', 'set up', 'insert', 'log']],
+  ['schedule',     ['schedule', 'book', 'set up', 'plan', 'arrange']],
+  ['book',         ['book', 'schedule', 'set up', 'arrange', 'plan']],
+  ['highlight',    ['highlight', 'flag', 'mark', 'tag', 'annotate']],
+  ['pin',          ['pin', 'bookmark', 'mark', 'flag']],
+  ['move',         ['move', 'reschedule', 'shift', 'change', 'push']],
+  ['visit',        ['visit', 'open', 'navigate to', 'load']],
+  ['load',         ['load', 'open', 'pull up', 'navigate to', 'bring up']],
+  ['take',         ['take', 'export', 'pull', 'generate', 'produce']],
+  ['export',       ['export', 'save', 'generate', 'produce', 'output']],
+  ['make',         ['make', 'create', 'generate', 'build', 'produce', 'draft']],
+  ['write',        ['write', 'draft', 'put together']],
+  ['note',         ['note', 'jot down', 'record', 'log', 'save']],
+] as Array<[string, string[]]>)
+  .sort((a, b) => b[0].length - a[0].length)
+  .map(([phrase, opts]) => [
+    new RegExp(`\\b${phrase.replace(/\s+/g, '\\s+')}\\b`, 'i'),
+    opts,
+  ] as [RegExp, string[]]));
+
+/**
+ * Apply up to 2 phrase substitutions within a plain-text segment.
+ * Cannot touch anything inside a bracket token.
+ */
+function swapPhrasesInSegment(segment: string, seed: number): string {
+  let result = segment;
+  let swapCount = 0;
+  for (const [regex, options] of PHRASE_SWAPS) {
+    if (swapCount >= 2) break;
+    const match = result.match(regex);
+    if (match) {
+      const repl = options[seed % options.length];
+      if (repl.toLowerCase() !== match[0].toLowerCase()) {
+        result = result.replace(regex, repl);
+        swapCount++;
+        seed = Math.abs((seed * 31 + 7) >>> 0);
+      }
+    }
+  }
+  return result;
+}
+
+/**
+ * Split bracketedText on bracket tokens, swap phrases only in plain segments.
+ */
+function applyInSentenceSwaps(bracketedText: string, seed: number): string {
+  const BRACKET_RE = /(\[[A-Z_]+:[^\]]+\])/;
+  const parts = bracketedText.split(BRACKET_RE);
+  const result = parts.map((part, idx) =>
+    BRACKET_RE.test(part) ? part : swapPhrasesInSegment(part, seed + idx * 13)
+  );
+  return result.join('').replace(/\s+/g, ' ').trim();
+}
+
+const TERSE_STOP = new Set([
+  'the', 'a', 'an', 'to', 'for', 'in', 'on', 'at', 'of', 'with', 'please',
+  'me', 'my', 'that', 'this', 'all', 'any', 'from', 'by', 'into', 'about',
+  'now', 'just', 'up', 'okay', 'ok', 'quickly', 'go', 'ahead', 'and',
+]);
+
+function localParaphrase(pair: TrainingPair, bracketedText: string, axis: typeof AXES[number]): string {
+  const seed = hashString(`${pair.intent_label}|${axis}|${bracketedText}`);
+
+  // Apply in-sentence lexical variety first (bracket-safe)
+  const swapped = applyInSentenceSwaps(bracketedText, seed);
+  const tokens = swapped.split(/\s+/).filter(Boolean);
+
+  if (axis === 'terse') {
+    const kept = tokens.filter((tok, idx) => {
+      if (isBracketToken(tok)) return true;
+      if (idx === 0) return true; // always keep first token (main verb)
+      return !TERSE_STOP.has(tok.toLowerCase());
+    });
+    return kept.join(' ').replace(/\s+/g, ' ').trim();
+  }
+
+  const core = tokens.join(' ').replace(/\s+/g, ' ').trim();
+
+  if (axis === 'formal') {
+    return pick(FORMAL_REWRITERS, seed)(core);
+  }
+
+  if (axis === 'casual') {
+    return pick(CASUAL_REWRITERS, seed + 3)(core);
+  }
+
+  // verbose
+  return pick(VERBOSE_REWRITERS, seed + 7)(core);
+}
+
 // ─── Bracket encoding ───────────────────────────────────────────────
 
 /**
@@ -180,6 +370,7 @@ async function main() {
 
   const lines = fs.readFileSync(inputPath, 'utf-8').trim().split('\n');
   const sourcePairs: TrainingPair[] = lines.map(l => JSON.parse(l));
+  const usingLocalParaphraser = !process.env.GROQ_API_KEY;
 
   console.log(`Loaded ${sourcePairs.length} source pairs from Phase 1`);
 
@@ -190,12 +381,25 @@ async function main() {
   console.log(`  ${withSlots.length} pairs with NER slots → will paraphrase`);
   console.log(`  ${noSlots.length} pairs without slots → skip paraphrase\n`);
 
-  // Only paraphrase a sampled subset to reach ~12K total
-  const TARGET = 12000;
-  const sampledCount = Math.min(withSlots.length, Math.floor(TARGET / AXES.length));
-  const sampled = withSlots.sort(() => Math.random() - 0.5).slice(0, sampledCount);
+  // Stratified sampling: cap per-label to prevent dominant labels (like fetch_entity)
+  // from drowning out minority labels. Cap at MAX_PER_LABEL source pairs/label.
+  const MAX_PER_LABEL = 80;
+  const byLabel: Record<string, TrainingPair[]> = {};
+  for (const p of withSlots) {
+    if (!byLabel[p.intent_label]) byLabel[p.intent_label] = [];
+    byLabel[p.intent_label].push(p);
+  }
+  const sampled: TrainingPair[] = [];
+  for (const label of Object.keys(byLabel)) {
+    const group = byLabel[label].sort(() => Math.random() - 0.5);
+    sampled.push(...group.slice(0, MAX_PER_LABEL));
+  }
+  sampled.sort(() => Math.random() - 0.5);
 
-  console.log(`Sampling ${sampled.length} pairs × ${AXES.length} axes = ~${sampled.length * AXES.length} output pairs`);
+  const labelCount = Object.keys(byLabel).length;
+  console.log(`Stratified sample: ${sampled.length} pairs (cap ${MAX_PER_LABEL}/label × ${labelCount} labels)`);
+  console.log(`Estimated output: ~${sampled.length * AXES.length} pairs (before bracket-validation filtering)`);
+
   console.log(`Starting paraphrase...\n`);
 
   const outputPairs: TrainingPair[] = [];
@@ -207,7 +411,9 @@ async function main() {
 
     for (const axis of AXES) {
       try {
-        const paraphrased = await callGroq(bracketedText, axis);
+        const paraphrased = usingLocalParaphraser
+          ? localParaphrase(pair, bracketedText, axis)
+          : await callGroq(bracketedText, axis);
 
         // Validate brackets preserved
         const allBracketsPresent = slots.every(s =>
@@ -238,8 +444,11 @@ async function main() {
         }
       }
 
-      // Light rate limiting: 20 req/s → 50ms between
-      await sleep(50);
+      // Only rate-limit when using Groq API.
+      if (!usingLocalParaphraser) {
+        // Stay under 30 RPM (Groq free tier) → 2500ms = ~24 RPM.
+        await sleep(2500);
+      }
     }
 
     if ((i + 1) % 100 === 0) {

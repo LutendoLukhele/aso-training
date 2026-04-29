@@ -13,6 +13,7 @@
 
 import * as fs from 'fs';
 import * as path from 'path';
+import { buildSteps, buildParamSchema } from './lib/orchestration';
 
 // ─── Types ──────────────────────────────────────────────────────────
 
@@ -22,8 +23,9 @@ interface TrainingPair {
   tokens: string[];
   ner_labels: string[];
   resolved_params: Record<string, { raw: string; normalized?: string; source?: string }>;
+  param_schema: Record<string, { tool: string; arg: string; normalize: boolean }>;
   plan_template: string;
-  steps: Array<{ tool: string; source: string; provider: string }>;
+  steps: Array<{ tool: string; source: string; provider: string; arguments: Record<string, any> }>;
   phase: 'phase1_template';
 }
 
@@ -44,40 +46,8 @@ interface Normalizers {
   normalizers: Record<string, { mapping: Record<string, any> }>;
 }
 
-// ─── Tool → Provider mapping (from tool-config.json) ────────────────
-
-const TOOL_PROVIDERS: Record<string, { provider: string; source: string }> = {
-  request_missing_parameters: { provider: '__META__', source: 'meta' },
-  fetch_emails: { provider: 'google-mail-ynxw', source: 'cache' },
-  send_email: { provider: 'google-mail-ynxw', source: 'action' },
-  fetch_calendar_events: { provider: 'google-calendar', source: 'cache' },
-  create_calendar_event: { provider: 'google-calendar', source: 'action' },
-  update_calendar_event: { provider: 'google-calendar', source: 'action' },
-  fetch_entity: { provider: 'salesforce-ybzg', source: 'cache' },
-  create_entity: { provider: 'salesforce-ybzg', source: 'action' },
-  update_entity: { provider: 'salesforce-ybzg', source: 'action' },
-  fetch_outlook_entity: { provider: 'outlook', source: 'cache' },
-  create_outlook_entity: { provider: 'outlook', source: 'action' },
-  update_outlook_entity: { provider: 'outlook', source: 'action' },
-  fetch_outlook_event_body: { provider: 'outlook', source: 'cache' },
-  fetch_notion_page: { provider: 'notion', source: 'cache' },
-  create_notion_page: { provider: 'notion', source: 'action' },
-  update_notion_page: { provider: 'notion', source: 'action' },
-  create_note: { provider: 'notion', source: 'action' },
-  search_notes: { provider: 'notion', source: 'cache' },
-  send_slack_message: { provider: 'slack', source: 'action' },
-  fetch_slack_messages: { provider: 'slack', source: 'cache' },
-  fetch_teams_entity: { provider: 'microsoft-teams', source: 'cache' },
-  send_teams_message: { provider: 'microsoft-teams', source: 'action' },
-  generate_file: { provider: '__DESKTOP__', source: 'desktop' },
-  save_file: { provider: '__DESKTOP__', source: 'desktop' },
-  read_file: { provider: '__DESKTOP__', source: 'desktop' },
-  highlight: { provider: '__DESKTOP__', source: 'attention' },
-  pin: { provider: '__DESKTOP__', source: 'attention' },
-  remind: { provider: '__DESKTOP__', source: 'attention' },
-  browse_url: { provider: '__INTERNAL__', source: 'internal' },
-  search_web: { provider: '__INTERNAL__', source: 'internal' },
-};
+// Provider roles + param mappings are loaded by scripts/lib/orchestration.ts
+// from config/orchestration-schema.json — no hardcoded Nango keys here.
 
 // ─── Template definitions ───────────────────────────────────────────
 // Templates use {SLOT_NAME} for BIO-tagged slots and plain text for O tokens.
@@ -155,6 +125,10 @@ const SINGLE_TOOL_TEMPLATES: Template[] = [
   { text: 'archive the Outlook email from {PERSON}', intent_label: 'update_outlook_entity', slots: ['PERSON'] },
 
   { text: 'get the body of that Outlook meeting', intent_label: 'fetch_outlook_event_body', slots: [] },
+  { text: 'show the full Outlook email body', intent_label: 'fetch_outlook_event_body', slots: [] },
+  { text: 'read the body of the Outlook event', intent_label: 'fetch_outlook_event_body', slots: [] },
+  { text: 'what does the Outlook meeting invite say', intent_label: 'fetch_outlook_event_body', slots: [] },
+  { text: 'get the content of that Outlook message', intent_label: 'fetch_outlook_event_body', slots: [] },
 
   // ─── Notion ───
   { text: 'find my {SUBJECT} in Notion', intent_label: 'fetch_notion_page', slots: ['SUBJECT'] },
@@ -309,6 +283,56 @@ const COMPOSITE_TEMPLATES: Template[] = [
   // fetch_emails → remind
   { text: 'remind me to reply to {PERSON} email {REMINDER_TIME}', intent_label: 'fetch_emails__remind', slots: ['PERSON', 'REMINDER_TIME'] },
 
+  // fetch_emails → highlight
+  { text: 'flag the email from {PERSON} in {COLOR}', intent_label: 'fetch_emails__highlight', slots: ['PERSON', 'COLOR'] },
+  { text: 'highlight emails about {SUBJECT} from {DATE}', intent_label: 'fetch_emails__highlight', slots: ['SUBJECT', 'DATE'] },
+  { text: 'mark emails from {PERSON} as {LABEL_TEXT}', intent_label: 'fetch_emails__highlight', slots: ['PERSON', 'LABEL_TEXT'] },
+
+  // fetch_calendar_events → generate_file
+  { text: 'export my {DATE} meetings to a {FORMAT}', intent_label: 'fetch_calendar_events__generate_file', slots: ['DATE', 'FORMAT'] },
+  { text: 'create a {FORMAT} of this week\'s schedule', intent_label: 'fetch_calendar_events__generate_file', slots: ['FORMAT'] },
+  { text: 'make a {FORMAT} from the {DATE} calendar', intent_label: 'fetch_calendar_events__generate_file', slots: ['FORMAT', 'DATE'] },
+
+  // fetch_notion_page → send_slack_message
+  { text: 'post the {SUBJECT} notes in {CHANNEL}', intent_label: 'fetch_notion_page__send_slack_message', slots: ['SUBJECT', 'CHANNEL'] },
+  { text: 'share the Notion page about {SUBJECT} in {CHANNEL}', intent_label: 'fetch_notion_page__send_slack_message', slots: ['SUBJECT', 'CHANNEL'] },
+  { text: 'send the {SUBJECT} Notion summary to {CHANNEL}', intent_label: 'fetch_notion_page__send_slack_message', slots: ['SUBJECT', 'CHANNEL'] },
+
+  // fetch_slack_messages → create_entity
+  { text: 'turn that {CHANNEL} Slack thread into a {ENTITY_TYPE}', intent_label: 'fetch_slack_messages__create_entity', slots: ['CHANNEL', 'ENTITY_TYPE'] },
+  { text: 'log what {PERSON} said in {CHANNEL} as a {ENTITY_TYPE}', intent_label: 'fetch_slack_messages__create_entity', slots: ['PERSON', 'CHANNEL', 'ENTITY_TYPE'] },
+  { text: 'create a {ENTITY_TYPE} from the {CHANNEL} messages', intent_label: 'fetch_slack_messages__create_entity', slots: ['ENTITY_TYPE', 'CHANNEL'] },
+
+  // read_file → send_slack_message
+  { text: 'read {FILEPATH} and post a summary in {CHANNEL}', intent_label: 'read_file__send_slack_message', slots: ['FILEPATH', 'CHANNEL'] },
+  { text: 'share the contents of {FILEPATH} in {CHANNEL}', intent_label: 'read_file__send_slack_message', slots: ['FILEPATH', 'CHANNEL'] },
+  { text: 'parse {FILEPATH} and send to {CHANNEL} on Slack', intent_label: 'read_file__send_slack_message', slots: ['FILEPATH', 'CHANNEL'] },
+
+  // search_web → send_email
+  { text: 'look up {QUERY} and email the results to {RECIPIENT}', intent_label: 'search_web__send_email', slots: ['QUERY', 'RECIPIENT'] },
+  { text: 'research {QUERY} and send a summary to {RECIPIENT}', intent_label: 'search_web__send_email', slots: ['QUERY', 'RECIPIENT'] },
+  { text: 'search for {QUERY} and email {RECIPIENT} the findings', intent_label: 'search_web__send_email', slots: ['QUERY', 'RECIPIENT'] },
+
+  // fetch_outlook_entity → create_entity
+  { text: 'log the Outlook email from {PERSON} as a {ENTITY_TYPE}', intent_label: 'fetch_outlook_entity__create_entity', slots: ['PERSON', 'ENTITY_TYPE'] },
+  { text: 'take the Outlook message and create a {ENTITY_TYPE}', intent_label: 'fetch_outlook_entity__create_entity', slots: ['ENTITY_TYPE'] },
+  { text: 'import the Outlook email from {PERSON} as a new {ENTITY_TYPE}', intent_label: 'fetch_outlook_entity__create_entity', slots: ['PERSON', 'ENTITY_TYPE'] },
+
+  // fetch_outlook_entity → send_slack_message
+  { text: 'forward the Outlook email from {PERSON} to {CHANNEL}', intent_label: 'fetch_outlook_entity__send_slack_message', slots: ['PERSON', 'CHANNEL'] },
+  { text: 'post the Outlook update from {PERSON} in {CHANNEL}', intent_label: 'fetch_outlook_entity__send_slack_message', slots: ['PERSON', 'CHANNEL'] },
+  { text: 'share the Outlook email about {SUBJECT} in {CHANNEL}', intent_label: 'fetch_outlook_entity__send_slack_message', slots: ['SUBJECT', 'CHANNEL'] },
+
+  // fetch_teams_entity → create_note
+  { text: 'save the Teams message from {PERSON} as a note', intent_label: 'fetch_teams_entity__create_note', slots: ['PERSON'] },
+  { text: 'note down what was discussed in the {CHANNEL} Teams channel', intent_label: 'fetch_teams_entity__create_note', slots: ['CHANNEL'] },
+  { text: 'take the Teams update and save it as a note', intent_label: 'fetch_teams_entity__create_note', slots: [] },
+
+  // fetch_entity → pin
+  { text: 'pin the {ENTITY_TYPE} for {PERSON}', intent_label: 'fetch_entity__pin', slots: ['ENTITY_TYPE', 'PERSON'] },
+  { text: 'pull the {ENTITY_TYPE} and pin it', intent_label: 'fetch_entity__pin', slots: ['ENTITY_TYPE'] },
+  { text: 'get that {ENTITY_TYPE} and keep it pinned', intent_label: 'fetch_entity__pin', slots: ['ENTITY_TYPE'] },
+
   // ─── 3-tool composites ───
   // fetch_entity → generate_file → send_email
   { text: 'pull {DATE} {ENTITY_TYPE} make a {FORMAT} and email to {RECIPIENT}', intent_label: 'fetch_entity__generate_file__send_email', slots: ['DATE', 'ENTITY_TYPE', 'FORMAT', 'RECIPIENT'] },
@@ -329,6 +353,26 @@ const COMPOSITE_TEMPLATES: Template[] = [
 
   // read_file → create_entity → send_email
   { text: 'import {ENTITY_TYPE} from {FILEPATH} and email a confirmation to {RECIPIENT}', intent_label: 'read_file__create_entity__send_email', slots: ['ENTITY_TYPE', 'FILEPATH', 'RECIPIENT'] },
+
+  // fetch_calendar_events → generate_file → send_email
+  { text: 'export {DATE} meetings to {FORMAT} and email to {RECIPIENT}', intent_label: 'fetch_calendar_events__generate_file__send_email', slots: ['DATE', 'FORMAT', 'RECIPIENT'] },
+  { text: 'make a {FORMAT} of this week\'s schedule and send it to {RECIPIENT}', intent_label: 'fetch_calendar_events__generate_file__send_email', slots: ['FORMAT', 'RECIPIENT'] },
+  { text: 'take the {DATE} calendar create a {FORMAT} and email {RECIPIENT}', intent_label: 'fetch_calendar_events__generate_file__send_email', slots: ['DATE', 'FORMAT', 'RECIPIENT'] },
+
+  // fetch_entity → generate_file → send_teams_message
+  { text: 'create a {FORMAT} of {ENTITY_TYPE} and share in {CHANNEL} on Teams', intent_label: 'fetch_entity__generate_file__send_teams_message', slots: ['FORMAT', 'ENTITY_TYPE', 'CHANNEL'] },
+  { text: 'pull {ENTITY_TYPE} make a {FORMAT} and post it in the {CHANNEL} Teams channel', intent_label: 'fetch_entity__generate_file__send_teams_message', slots: ['ENTITY_TYPE', 'FORMAT', 'CHANNEL'] },
+  { text: 'export {ENTITY_TYPE} to {FORMAT} and send to {CHANNEL} on Teams', intent_label: 'fetch_entity__generate_file__send_teams_message', slots: ['ENTITY_TYPE', 'FORMAT', 'CHANNEL'] },
+
+  // search_web → generate_file → send_email
+  { text: 'research {QUERY} make a {FORMAT} and email it to {RECIPIENT}', intent_label: 'search_web__generate_file__send_email', slots: ['QUERY', 'FORMAT', 'RECIPIENT'] },
+  { text: 'look up {QUERY} create a {FORMAT} report and send to {RECIPIENT}', intent_label: 'search_web__generate_file__send_email', slots: ['QUERY', 'FORMAT', 'RECIPIENT'] },
+  { text: 'search for {QUERY} put it in a {FORMAT} and email {RECIPIENT}', intent_label: 'search_web__generate_file__send_email', slots: ['QUERY', 'FORMAT', 'RECIPIENT'] },
+
+  // fetch_notion_page → generate_file → send_email
+  { text: 'take the {SUBJECT} Notion page export to {FORMAT} and email {RECIPIENT}', intent_label: 'fetch_notion_page__generate_file__send_email', slots: ['SUBJECT', 'FORMAT', 'RECIPIENT'] },
+  { text: 'pull the {SUBJECT} notes create a {FORMAT} and send to {RECIPIENT}', intent_label: 'fetch_notion_page__generate_file__send_email', slots: ['SUBJECT', 'FORMAT', 'RECIPIENT'] },
+  { text: 'export {SUBJECT} from Notion to {FORMAT} and email {RECIPIENT}', intent_label: 'fetch_notion_page__generate_file__send_email', slots: ['SUBJECT', 'FORMAT', 'RECIPIENT'] },
 ];
 
 // ─── OOS / negative templates ───────────────────────────────────────
@@ -344,6 +388,83 @@ const OOS_TEMPLATES: string[] = [
   'how tall is Mount Everest',
   'translate hello to Spanish',
   'what is 42 times 7',
+  'dim the bedroom lights',
+  'call mom',
+  'navigate to the airport',
+  'book a flight to London',
+  'show me the news',
+  'take a photo',
+  'what is Bitcoin at',
+  'add milk to the shopping list',
+  'open Instagram',
+  'record a voice memo',
+  'set an alarm for 7am',
+  'what is the capital of France',
+  'how do I cook risotto',
+  'unlock the front door',
+  'play the next episode',
+];
+
+// Ambiguous — could match multiple intents
+const AMBIGUOUS_TEMPLATES: string[] = [
+  'send it',
+  'check that',
+  'get the thing',
+  'update it',
+  'show me',
+  'do the usual',
+  'the same as last time',
+  'pull it up',
+  'forward that',
+  'share this',
+  'save it somewhere',
+  'make one of those',
+  'remind me',
+  'flag it',
+  'get me the numbers',
+  'do what you did before',
+  'the one from yesterday',
+  'that file',
+  'send that over',
+  'look into it',
+];
+
+// Desktop action — OS-level actions outside ASO tool scope
+const DESKTOP_ACTION_TEMPLATES: string[] = [
+  'take a screenshot',
+  'open the terminal',
+  'copy this to clipboard',
+  'paste it here',
+  'move this window',
+  'open finder',
+  'switch to the other app',
+  'close this tab',
+  'zoom in',
+  'full screen please',
+  'open system preferences',
+  'empty the trash',
+  'show desktop',
+  'open a new window',
+  'minimize this',
+];
+
+// Request missing parameters — user gave incomplete intent
+const REQUEST_MISSING_TEMPLATES: string[] = [
+  'send the email',
+  'create the report',
+  'schedule the meeting',
+  'update the record',
+  'post the message',
+  'generate the file',
+  'fetch the data',
+  'log the activity',
+  'save the document',
+  'remind me about it',
+  'search for it',
+  'make a note',
+  'export the results',
+  'send the summary',
+  'create the task',
 ];
 
 // ─── Generation engine ──────────────────────────────────────────────
@@ -429,13 +550,10 @@ function expandTemplate(
     };
   }
 
-  // Build steps from label
-  const toolNames = template.intent_label.split('__');
-  const steps = toolNames.map(toolName => ({
-    tool: toolName,
-    source: TOOL_PROVIDERS[toolName]?.source || 'unknown',
-    provider: TOOL_PROVIDERS[toolName]?.provider || 'unknown',
-  }));
+  // Build steps with symbolic provider roles + resolved arguments
+  const toolNames = template.intent_label.split('__').filter(t => !t.startsWith('_'));
+  const steps = buildSteps(toolNames, resolvedParams);
+  const paramSchema = buildParamSchema(toolNames, resolvedParams);
 
   return {
     text: tokens.join(' '),
@@ -443,6 +561,7 @@ function expandTemplate(
     tokens,
     ner_labels: nerLabels,
     resolved_params: resolvedParams,
+    param_schema: paramSchema,
     plan_template: template.intent_label,
     steps,
     phase: 'phase1_template',
@@ -489,7 +608,56 @@ function main() {
       tokens: toks,
       ner_labels: toks.map(() => 'O'),
       resolved_params: {},
+      param_schema: {},
       plan_template: '__OUT_OF_SCOPE__',
+      steps: [],
+      phase: 'phase1_template',
+    });
+  }
+
+  // Add AMBIGUOUS examples
+  for (const text of AMBIGUOUS_TEMPLATES) {
+    const toks = tokenize(text);
+    pairs.push({
+      text,
+      intent_label: '__AMBIGUOUS__',
+      tokens: toks,
+      ner_labels: toks.map(() => 'O'),
+      resolved_params: {},
+      param_schema: {},
+      plan_template: '__AMBIGUOUS__',
+      steps: [],
+      phase: 'phase1_template',
+    });
+  }
+
+  // Add DESKTOP_ACTION examples
+  for (const text of DESKTOP_ACTION_TEMPLATES) {
+    const toks = tokenize(text);
+    pairs.push({
+      text,
+      intent_label: '__DESKTOP_ACTION__',
+      tokens: toks,
+      ner_labels: toks.map(() => 'O'),
+      resolved_params: {},
+      param_schema: {},
+      plan_template: '__DESKTOP_ACTION__',
+      steps: [],
+      phase: 'phase1_template',
+    });
+  }
+
+  // Add request_missing_parameters examples
+  for (const text of REQUEST_MISSING_TEMPLATES) {
+    const toks = tokenize(text);
+    pairs.push({
+      text,
+      intent_label: 'request_missing_parameters',
+      tokens: toks,
+      ner_labels: toks.map(() => 'O'),
+      resolved_params: {},
+      param_schema: {},
+      plan_template: 'request_missing_parameters',
       steps: [],
       phase: 'phase1_template',
     });

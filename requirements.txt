@@ -1,0 +1,9 @@
+torch>=2.2
+transformers>=4.40
+datasets>=2.19
+seqeval>=1.2
+scikit-learn>=1.4
+numpy>=1.26
+tqdm
+onnx>=1.16
+onnxruntime>=1.18

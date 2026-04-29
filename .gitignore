@@ -23,3 +23,14 @@ Thumbs.db
 # Env
 .env
 .env.local
+.venv312/
+__pycache__/
+*.pyc
+models/
+.venv312/
+.venv/
+__pycache__/
+train/data/
+models/
+*.pt
+*.bin

@@ -13,6 +13,7 @@
 
 import * as fs from 'fs';
 import * as path from 'path';
+import { buildSteps, buildParamSchema } from './lib/orchestration';
 
 interface CompositeShape {
   label: string;
@@ -46,32 +47,7 @@ function tokenize(text: string): string[] {
   return text.split(/\s+/).filter(Boolean);
 }
 
-const TOOL_PROVIDERS: Record<string, { provider: string; source: string }> = {
-  fetch_entity: { provider: 'salesforce-ybzg', source: 'cache' },
-  create_entity: { provider: 'salesforce-ybzg', source: 'action' },
-  update_entity: { provider: 'salesforce-ybzg', source: 'action' },
-  fetch_emails: { provider: 'google-mail-ynxw', source: 'cache' },
-  send_email: { provider: 'google-mail-ynxw', source: 'action' },
-  fetch_calendar_events: { provider: 'google-calendar', source: 'cache' },
-  create_calendar_event: { provider: 'google-calendar', source: 'action' },
-  update_calendar_event: { provider: 'google-calendar', source: 'action' },
-  fetch_notion_page: { provider: 'notion', source: 'cache' },
-  create_notion_page: { provider: 'notion', source: 'action' },
-  create_note: { provider: 'notion', source: 'action' },
-  search_notes: { provider: 'notion', source: 'cache' },
-  send_slack_message: { provider: 'slack', source: 'action' },
-  fetch_slack_messages: { provider: 'slack', source: 'cache' },
-  fetch_teams_entity: { provider: 'microsoft-teams', source: 'cache' },
-  send_teams_message: { provider: 'microsoft-teams', source: 'action' },
-  generate_file: { provider: '__DESKTOP__', source: 'desktop' },
-  save_file: { provider: '__DESKTOP__', source: 'desktop' },
-  read_file: { provider: '__DESKTOP__', source: 'desktop' },
-  highlight: { provider: '__DESKTOP__', source: 'attention' },
-  pin: { provider: '__DESKTOP__', source: 'attention' },
-  remind: { provider: '__DESKTOP__', source: 'attention' },
-  search_web: { provider: '__INTERNAL__', source: 'internal' },
-  browse_url: { provider: '__INTERNAL__', source: 'internal' },
-};
+// Provider roles loaded from orchestration-schema.json via lib/orchestration.ts
 
 // ─── Connectors between steps ───────────────────────────────────────
 
@@ -225,12 +201,9 @@ function main() {
         tokens,
         ner_labels: nerLabels,
         resolved_params: resolvedParams,
+        param_schema: buildParamSchema(shape.steps, resolvedParams),
         plan_template: shape.label,
-        steps: shape.steps.map(step => ({
-          tool: step,
-          source: TOOL_PROVIDERS[step]?.source || 'unknown',
-          provider: TOOL_PROVIDERS[step]?.provider || 'unknown',
-        })),
+        steps: buildSteps(shape.steps, resolvedParams),
         phase: 'phase5_cross_provider',
       });
     }

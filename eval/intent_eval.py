@@ -87,11 +87,11 @@ def evaluate_predictions(gold_path: str, pred_path: str | None = None):
         if len(gold_data) != len(pred_data):
             print(f"ERROR: Gold ({len(gold_data)}) and pred ({len(pred_data)}) line count mismatch")
             sys.exit(1)
-        gold_labels = [d["intent"] for d in gold_data]
-        pred_labels = [d.get("predicted_intent", d.get("intent", "")) for d in pred_data]
+        gold_labels = [d["intent_label"] for d in gold_data]
+        pred_labels = [d.get("predicted_intent_label", d.get("intent_label", "")) for d in pred_data]
     else:
-        gold_labels = [d["intent"] for d in gold_data]
-        pred_labels = [d["predicted_intent"] for d in gold_data]
+        gold_labels = [d["intent_label"] for d in gold_data]
+        pred_labels = [d["predicted_intent_label"] for d in gold_data]
 
     print(f"Evaluating {len(gold_labels)} predictions\n")
 
@@ -143,7 +143,7 @@ def evaluate_predictions(gold_path: str, pred_path: str | None = None):
 def main():
     if len(sys.argv) < 2:
         print("Usage: python intent_eval.py <gold.jsonl> [pred.jsonl]")
-        print("  If single file: expects both 'intent' and 'predicted_intent' fields")
+        print("  If single file: expects both 'intent_label' and 'predicted_intent_label' fields")
         print("  If two files: matched by line index")
         sys.exit(1)
 
